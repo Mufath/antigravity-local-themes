@@ -13,6 +13,7 @@
 5. [Cara Penggunaan](#cara-penggunaan)
 6. [Pengujian](#pengujian)
 7. [Pemulihan dan Pembaruan Aplikasi](#pemulihan-dan-pembaruan-aplikasi)
+8. [Screenshot tampilan](
 
 ---
 
@@ -128,3 +129,7 @@ node --test tests/theme-manager.test.mjs
 
 * Ketika aplikasi Google Antigravity diperbarui ke versi baru melalui penginstal resmi, berkas `app.asar` akan digantikan oleh versi terbaru. Pengguna dapat menjalankan kembali `node theme-manager.mjs install` setelah pembaruan selesai agar cadangan versi baru tersimpan dan tema kembali aktif.
 * Preferensi tema pengguna disimpan secara lokal di `localStorage` peramban internal (`agy_local_theme_prefs_v1`).
+
+
+## Screenshot Tampilan
+
