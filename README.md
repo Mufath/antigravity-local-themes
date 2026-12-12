@@ -13,7 +13,7 @@
 5. [Cara Penggunaan](#cara-penggunaan)
 6. [Pengujian](#pengujian)
 7. [Pemulihan dan Pembaruan Aplikasi](#pemulihan-dan-pembaruan-aplikasi)
-8. [Screenshot tampilan](
+8. [Screenshot Tampilan](#screenshot-tampilan)
 
 ---
 
@@ -132,4 +132,24 @@ node --test tests/theme-manager.test.mjs
 
 
 ## Screenshot Tampilan
+
+* Bioluminescent Aurora
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/8c35dc33-2fbe-42ef-afe0-1e42547acec8" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/dc6f70c6-9317-4a1e-92ff-e30d75e5c43e" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/118bf93d-f2f2-4921-a1f0-e43b10571717" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/a8cab55d-be36-4c95-b8a3-bb75f251b1ea" />
+
+* Black Hole Eclipse
+<img width="959" height="599" alt="image" src="https://github.com/user-attachments/assets/110fd330-fc38-4913-9f0a-c3b98072b739" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/104c43b0-a63e-4e6a-a23b-d646d755b1e4" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/d14a2b4a-b5b8-49d2-9ca6-d14826c22fce" />
+
+* Kinetic Aurora Minimal
+<img width="959" height="599" alt="image" src="https://github.com/user-attachments/assets/267d2810-bd34-4d6b-9903-16157be5f61f" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/d151896b-a833-49ce-89e4-19df2a190f9c" />
+<img width="1600" height="999" alt="image" src="https://github.com/user-attachments/assets/e7f59419-2bc1-4b6b-ad35-faa0f3dc0a91" />
+
+* Control Menu
+<img width="508" height="603" alt="image" src="https://github.com/user-attachments/assets/645d302a-14ec-4523-a9d1-f13cb81b7e31" />
+
 
