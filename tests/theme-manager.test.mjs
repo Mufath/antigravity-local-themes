@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+import {
+  BEGIN_MARKER,
+  END_MARKER,
+  compilesAsCommonJs,
+  installTheme,
+  parseAsar,
+  readPackedText,
+  restoreTheme,
+  stripInjectedBlock
+} from '../theme-manager.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PAYLOAD = fs.readFileSync(path.join(__dirname, '..', 'theme-preload.js'), 'utf8');
+
+function buildSyntheticAsar(files) {
+  const header = { files: {} };
+  const chunks = [];
+  let offset = 0;
+
+  function addEntry(tree, parts, buf) {
+    const [head, ...rest] = parts;
+    if (rest.length === 0) {
+      tree[head] = { offset: String(offset), size: buf.length };
+      offset += buf.length;
+      chunks.push(buf);
+      return;
+    }
+    tree[head] = tree[head] || { files: {} };
+    addEntry(tree[head].files, rest, buf);
+  }
+
+  for (const [filePath, content] of Object.entries(files)) {
+    addEntry(header.files, filePath.split('/'), Buffer.from(content, 'utf8'));
+  }
+
+  const jsonBuf = Buffer.from(JSON.stringify(header), 'utf8');
+  const paddedLen = Math.ceil(jsonBuf.length / 4) * 4;
+  const headerBuf = Buffer.alloc(16 + paddedLen);
+  headerBuf.writeUInt32LE(4, 0);
+  headerBuf.writeUInt32LE(8 + paddedLen, 4);
+  headerBuf.writeUInt32LE(4 + paddedLen, 8);
+  headerBuf.writeUInt32LE(jsonBuf.length, 12);
+  jsonBuf.copy(headerBuf, 16);
+
+  return Buffer.concat([headerBuf, ...chunks]);
+}
+
+function sha256(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+test('theme-preload.js compiles cleanly as CommonJS', () => {
+  assert.equal(compilesAsCommonJs(PAYLOAD), true);
+  assert.ok(PAYLOAD.includes(BEGIN_MARKER));
+  assert.ok(PAYLOAD.includes(END_MARKER));
+});
+
+test('installTheme creates verified backup, patches preload.js only, and restoreTheme restores byte-for-byte', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-theme-test-'));
+  try {
+    const resourcesDir = path.join(tmpDir, 'resources');
+    fs.mkdirSync(resourcesDir, { recursive: true });
+    const archivePath = path.join(resourcesDir, 'app.asar');
+    const backupRoot = path.join(tmpDir, 'backups');
+
+    const origMain = '"use strict"; console.log("main");';
+    const origPreload = '"use strict"; const x = 1;';
+    const origPkg = JSON.stringify({ productName: 'Antigravity', version: '2.39.0', main: 'dist/main.js' });
+
+    const stockBuf = buildSyntheticAsar({
+      'package.json': origPkg,
+      'dist/main.js': origMain,
+      'dist/preload.js': origPreload
+    });
+    const stockHash = sha256(stockBuf);
+    fs.writeFileSync(archivePath, stockBuf);
+
+    // 1. Install
+    const res = installTheme({ archivePath, payloadSource: PAYLOAD, backupRoot });
+    assert.equal(res.version, '2.39.0');
+    assert.equal(res.backupSha256, stockHash);
+
+    const patchedBytes = fs.readFileSync(archivePath);
+    assert.equal(readPackedText(patchedBytes, 'dist/main.js'), origMain);
+    const patchedPreload = readPackedText(patchedBytes, 'dist/preload.js');
+    assert.ok(patchedPreload.startsWith(origPreload));
+    assert.ok(patchedPreload.includes(BEGIN_MARKER));
+    assert.equal(compilesAsCommonJs(patchedPreload), true);
+
+    // 2. Re-install is idempotent (does not duplicate payload or overwrite stock backup)
+    const res2 = installTheme({ archivePath, payloadSource: PAYLOAD, backupRoot });
+    assert.equal(res2.backupSha256, stockHash);
+    const rePatchedPreload = readPackedText(fs.readFileSync(archivePath), 'dist/preload.js');
+    assert.equal(rePatchedPreload.split(BEGIN_MARKER).length, 2);
+    assert.equal(stripInjectedBlock(rePatchedPreload), origPreload);
+
+    // 3. Restore returns exact stock bytes
+    const restored = restoreTheme({ archivePath, backupRoot });
+    assert.equal(restored.sha256, stockHash);
+    assert.equal(sha256(fs.readFileSync(archivePath)), stockHash);
+    assert.doesNotThrow(() => parseAsar(fs.readFileSync(archivePath)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
