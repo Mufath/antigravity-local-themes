@@ -1,0 +1,10 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "Local Themes",
+  "description": "Injects local animated canvas and CSS themes over localhost CDP without modifying app.asar.",
+  "has_web_ui": false
+}

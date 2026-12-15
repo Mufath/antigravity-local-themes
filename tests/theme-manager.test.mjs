@@ -9,12 +9,17 @@ import { fileURLToPath } from 'node:url';
 import {
   BEGIN_MARKER,
   END_MARKER,
+  PLUGIN_ID,
+  SIDECAR_ID,
   compilesAsCommonJs,
+  getPluginPaths,
+  installPlugin,
   installTheme,
   parseAsar,
   readPackedText,
   restoreTheme,
-  stripInjectedBlock
+  stripInjectedBlock,
+  uninstallPlugin
 } from '../theme-manager.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -109,5 +114,47 @@ test('installTheme creates verified backup, patches preload.js only, and restore
     assert.doesNotThrow(() => parseAsar(fs.readFileSync(archivePath)));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('installPlugin and uninstallPlugin manage plugin sidecar and preserve existing config.json entries', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-plugin-test-'));
+  try {
+    const { configPath, pluginDir } = getPluginPaths(fakeHome);
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({
+        plugins: { 'other-plugin': { enabled: true } },
+        sidecars: { 'other-plugin/worker': { enabled: true } },
+        userSettings: { customFlag: 42 }
+      }),
+      'utf8'
+    );
+
+    const installed = installPlugin({ sourceDir: path.join(__dirname, '..'), home: fakeHome });
+    assert.equal(installed.pluginId, PLUGIN_ID);
+    assert.equal(installed.sidecarId, SIDECAR_ID);
+    assert.ok(fs.existsSync(path.join(pluginDir, 'plugin.json')));
+    assert.ok(fs.existsSync(path.join(pluginDir, 'theme-preload.js')));
+    assert.ok(fs.existsSync(path.join(pluginDir, 'sidecars', 'theme-injector', 'sidecar.json')));
+    assert.ok(fs.existsSync(path.join(pluginDir, 'sidecars', 'theme-injector', 'main.mjs')));
+
+    const cfgAfterInstall = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(cfgAfterInstall.plugins['other-plugin'].enabled, true);
+    assert.equal(cfgAfterInstall.plugins[PLUGIN_ID].enabled, true);
+    assert.equal(cfgAfterInstall.sidecars[SIDECAR_ID].enabled, true);
+    assert.equal(cfgAfterInstall.userSettings.customFlag, 42);
+
+    const removed = uninstallPlugin({ home: fakeHome });
+    assert.equal(removed.removed, true);
+    assert.equal(fs.existsSync(pluginDir), false);
+
+    const cfgAfterUninstall = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(cfgAfterUninstall.plugins['other-plugin'].enabled, true);
+    assert.equal(Object.hasOwn(cfgAfterUninstall.plugins, PLUGIN_ID), false);
+    assert.equal(Object.hasOwn(cfgAfterUninstall.sidecars, SIDECAR_ID), false);
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });

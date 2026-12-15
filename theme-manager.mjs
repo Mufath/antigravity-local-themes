@@ -332,6 +332,92 @@ export function restoreTheme({ archivePath, backupRoot }) {
   return { version: meta.version, sha256: restoredHash };
 }
 
+export const PLUGIN_ID = 'antigravity-local-themes';
+export const SIDECAR_ID = 'antigravity-local-themes/theme-injector';
+
+export function getPluginPaths(home = os.homedir()) {
+  const configDir = path.join(home, '.gemini', 'config');
+  return {
+    configPath: path.join(configDir, 'config.json'),
+    pluginDir: path.join(configDir, 'plugins', PLUGIN_ID)
+  };
+}
+
+function readJsonOrEmpty(filePath) {
+  if (!isFile(filePath)) return {};
+  const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid JSON object in ${filePath}`);
+  }
+  return parsed;
+}
+
+function writeJsonAtomic(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, filePath);
+}
+
+export function installPlugin({ sourceDir = __dirname, home = os.homedir() } = {}) {
+  const requiredFiles = [
+    'plugin.json',
+    'theme-preload.js',
+    path.join('sidecars', 'theme-injector', 'sidecar.json'),
+    path.join('sidecars', 'theme-injector', 'main.mjs')
+  ];
+  for (const rel of requiredFiles) {
+    if (!isFile(path.join(sourceDir, rel))) {
+      throw new Error(`Missing required plugin file: ${rel}`);
+    }
+  }
+
+  const { configPath, pluginDir } = getPluginPaths(home);
+  const optionalFiles = ['README.md'];
+  for (const rel of [...requiredFiles, ...optionalFiles]) {
+    const src = path.join(sourceDir, rel);
+    if (!isFile(src)) continue;
+    const dest = path.join(pluginDir, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(src, dest);
+  }
+
+  const config = readJsonOrEmpty(configPath);
+  config.plugins = config.plugins && typeof config.plugins === 'object' ? config.plugins : {};
+  config.sidecars = config.sidecars && typeof config.sidecars === 'object' ? config.sidecars : {};
+  config.plugins[PLUGIN_ID] = { ...(config.plugins[PLUGIN_ID] || {}), enabled: true };
+  config.sidecars[SIDECAR_ID] = { ...(config.sidecars[SIDECAR_ID] || {}), enabled: true };
+  writeJsonAtomic(configPath, config);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8'));
+  return {
+    pluginId: PLUGIN_ID,
+    sidecarId: SIDECAR_ID,
+    version: manifest.version || 'unknown',
+    pluginDir,
+    configPath
+  };
+}
+
+export function uninstallPlugin({ home = os.homedir() } = {}) {
+  const { configPath, pluginDir } = getPluginPaths(home);
+  if (fs.existsSync(pluginDir)) {
+    fs.rmSync(pluginDir, { recursive: true, force: true });
+  }
+  if (isFile(configPath)) {
+    const config = readJsonOrEmpty(configPath);
+    if (config.plugins && Object.hasOwn(config.plugins, PLUGIN_ID)) {
+      delete config.plugins[PLUGIN_ID];
+    }
+    if (config.sidecars && Object.hasOwn(config.sidecars, SIDECAR_ID)) {
+      delete config.sidecars[SIDECAR_ID];
+    }
+    writeJsonAtomic(configPath, config);
+  }
+  return { pluginId: PLUGIN_ID, removed: true, pluginDir };
+}
+
 function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] || 'status';
@@ -347,6 +433,7 @@ function main() {
     const info = inspectArchive(archivePath, payloadSource);
     const backup = getBackupPaths(backupRoot);
     const hasBackup = isFile(backup.asar) && isFile(backup.meta);
+    const { pluginDir } = getPluginPaths();
     console.log(
       JSON.stringify(
         {
@@ -356,6 +443,7 @@ function main() {
           fuse: info.fuse,
           patched: info.alreadyPatched,
           hasBackup,
+          pluginInstalled: isFile(path.join(pluginDir, 'plugin.json')),
           errors: info.errors
         },
         null,
@@ -363,6 +451,20 @@ function main() {
       )
     );
     if (cmd === 'verify' && info.errors.length > 0) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'install-plugin') {
+    const res = installPlugin();
+    console.log('Installed Antigravity Local Themes plugin sidecar successfully:');
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (cmd === 'uninstall-plugin') {
+    const res = uninstallPlugin();
+    console.log('Uninstalled Antigravity Local Themes plugin sidecar:');
+    console.log(JSON.stringify(res, null, 2));
     return;
   }
 
@@ -381,7 +483,7 @@ function main() {
     return;
   }
 
-  console.error('Unknown command. Use: status | verify | install | restore');
+  console.error('Unknown command. Use: status | verify | install-plugin | uninstall-plugin | install | restore');
   process.exit(1);
 }
 
