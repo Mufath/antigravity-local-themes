@@ -37,7 +37,7 @@ This utility enforces strict system boundaries:
 
 - **100% Offline Execution:** Zero external server calls or internet auto-updaters. In Sidecar Plugin mode, local communication is strictly bound to loopback `127.0.0.1` (`DevToolsActivePort`) over the Chrome DevTools Protocol.
 - **Untouched Main Process:** `dist/main.js` and `dist/utils.js` are never modified. Sidecar Plugin mode does not touch `app.asar` at all.
-- **Zero External Process Execution:** Built exclusively on Node.js built-in modules (`fs`, `http`, `path`, `crypto`, `vm`, `os`) — no `child_process`, no third-party runtime dependencies, and no compiled `.exe` binaries.
+- **Zero External Process Execution:** Built exclusively on Node.js built-in modules (`fs`, `http`, `path`, `crypto`, `vm`, `os`), with no `child_process`, no third-party runtime dependencies, and no compiled `.exe` binaries.
 - **Pre-Install Verification:** In ASAR patch mode, checks the Electron `EnableEmbeddedAsarIntegrityValidation` fuse and validates the merged CommonJS output using `vm.Script` before writing.
 - **SHA-256 Backup & Restore:** Copies the stock archive to `~/.gemini/antigravity-local-themes/backups/app.asar.stock.bak` alongside hash metadata in `app.asar.stock.json`, verifying exact SHA-256 parity on restore.
 
@@ -92,7 +92,7 @@ antigravity-local-themes/
 
 ## Usage
 
-### Method 1: Sidecar Plugin (Recommended — Survives App Updates)
+### Method 1: Sidecar Plugin (Recommended, Survives App Updates)
 
 Installs the plugin into `~/.gemini/config/plugins/antigravity-local-themes/` and enables it in `~/.gemini/config/config.json` without touching `app.asar`:
 
