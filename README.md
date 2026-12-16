@@ -1,142 +1,148 @@
 # Antigravity Local Themes
 
-**Antigravity Local Themes** adalah perangkat lunak utilitas sumber terbuka untuk memodifikasi tampilan antarmuka aplikasi desktop **Google Antigravity** secara luring (*offline*). Perangkat lunak ini mendukung dua metode pemasangan: sebagai **Plugin Sidecar** di direktori konfigurasi pengguna (tidak mengubah `app.asar` dan bertahan saat Antigravity diperbarui) atau sebagai injeksi statis ke `dist/preload.js` di dalam arsip `app.asar` dengan pencadangan dan pemulihan **SHA-256**.
+<p>
+  <strong>English</strong> · <a href="./README.id.md">Bahasa Indonesia</a>
+</p>
+
+<p>
+  <a href="https://github.com/Mufath/antigravity-local-themes/actions/workflows/ci.yml"><img src="https://github.com/Mufath/antigravity-local-themes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/Node.js-18%2B%20(22.13%2B%20recommended)-339933?logo=node.js&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Mode-100%25%20Offline-0F172A" alt="Offline" />
+</p>
+
+**Antigravity Local Themes** is an open-source desktop utility for customizing the **Google Antigravity** desktop UI completely offline. It supports two installation modes:
+
+1. **Sidecar Plugin Mode (Recommended):** Installs into the user config directory without modifying `app.asar` and survives Antigravity application updates.
+2. **Static ASAR Patch Mode:** Injects directly into `dist/preload.js` inside `app.asar` with byte-for-byte **SHA-256 backup and restore**.
 
 ---
 
-## Daftar Isi
+## Table of Contents
 
-1. [Arsitektur dan Prinsip Keamanan](#arsitektur-dan-prinsip-keamanan)
-2. [Tema dan Fitur Visual](#tema-dan-fitur-visual)
-3. [Struktur Berkas](#struktur-berkas)
-4. [Prasyarat](#prasyarat)
-5. [Cara Penggunaan](#cara-penggunaan)
-6. [Pengujian](#pengujian)
-7. [Pemulihan dan Pembaruan Aplikasi](#pemulihan-dan-pembaruan-aplikasi)
-
----
-
-## Arsitektur dan Prinsip Keamanan
-
-Perangkat lunak ini dirancang dengan pembatasan akses sistem yang ketat:
-
-* **Berjalan luring sepenuhnya:** Tidak terdapat koneksi ke server eksternal maupun mekanisme pembaruan otomatis dari internet. Pada mode Plugin Sidecar, komunikasi jaringan hanya dilakukan secara lokal ke alamat loopback `127.0.0.1` (`DevToolsActivePort`) melalui Chrome DevTools Protocol.
-* **Tidak memodifikasi proses utama:** Berkas `dist/main.js` dan `dist/utils.js` tidak diubah. Mode Plugin Sidecar bahkan tidak menyentuh arsip `app.asar` sama sekali.
-* **Tanpa eksekusi proses eksternal:** Pengelola dan sidecar hanya menggunakan modul bawaan Node.js (`fs`, `http`, `path`, `crypto`, `vm`, dan `os`) tanpa `child_process` dan tanpa kompilasi berkas biner `.exe`.
-* **Pemeriksaan pra-instalasi:** Pada mode patch `app.asar`, utilitas memeriksa *fuse* Electron `EnableEmbeddedAsarIntegrityValidation` serta memvalidasi sintaks CommonJS hasil gabungan menggunakan `vm.Script`.
-* **Pencadangan dan pemulihan SHA-256:** Pada mode patch `app.asar`, berkas asli disalin ke `~/.gemini/antigravity-local-themes/backups/app.asar.stock.bak` beserta metadata hash pada `app.asar.stock.json`, dan pemulihan memverifikasi kecocokan nilai SHA-256 secara identik bita demi bita.
+1. [Architecture & Security Principles](#architecture--security-principles)
+2. [Themes & Visual Features](#themes--visual-features)
+3. [Repository Structure](#repository-structure)
+4. [Prerequisites](#prerequisites)
+5. [Usage](#usage)
+6. [Automated Testing](#automated-testing)
+7. [Recovery & App Updates](#recovery--app-updates)
+8. [License](#license)
 
 ---
 
-## Tema dan Fitur Visual
+## Architecture & Security Principles
 
-Modul tampilan (`theme-preload.js`) merender kanvas animasi di atas jendela aplikasi menggunakan mode pencampuran `mix-blend-mode: screen` sehingga warna gelap tidak menutupi teks, sementara bilah sisi (*sidebar*), bilah atas (*topbar*), dan area utama disatukan menggunakan warna latar yang seragam.
+This utility enforces strict system boundaries:
 
-Tersedia empat pilihan tampilan melalui panel pengatur:
+- **100% Offline Execution:** Zero external server calls or internet auto-updaters. In Sidecar Plugin mode, local communication is strictly bound to loopback `127.0.0.1` (`DevToolsActivePort`) over the Chrome DevTools Protocol.
+- **Untouched Main Process:** `dist/main.js` and `dist/utils.js` are never modified. Sidecar Plugin mode does not touch `app.asar` at all.
+- **Zero External Process Execution:** Built exclusively on Node.js built-in modules (`fs`, `http`, `path`, `crypto`, `vm`, `os`) — no `child_process`, no third-party runtime dependencies, and no compiled `.exe` binaries.
+- **Pre-Install Verification:** In ASAR patch mode, checks the Electron `EnableEmbeddedAsarIntegrityValidation` fuse and validates the merged CommonJS output using `vm.Script` before writing.
+- **SHA-256 Backup & Restore:** Copies the stock archive to `~/.gemini/antigravity-local-themes/backups/app.asar.stock.bak` alongside hash metadata in `app.asar.stock.json`, verifying exact SHA-256 parity on restore.
 
-| Nama Tema | Deskripsi |
+---
+
+## Themes & Visual Features
+
+The renderer module (`theme-preload.js`) draws an animated canvas overlay using `mix-blend-mode: screen` so dark surfaces never obscure UI text, while unifying the sidebar, topbar, and workspace surfaces with a cohesive palette.
+
+| Theme | Description |
 | :--- | :--- |
-| **Bioluminescent Aurora** | Latar biru gelap dengan pita aurora bergerak, geometri *wireframe* berotasi pelan, dan partikel bercahaya sian dan magenta. |
-| **Black Hole Eclipse** | Inti gerhana di tepi kanan layar dengan piringan akresi partikel emas dan merah yang berputar lebih cepat saat agen sedang memproses jawaban. |
-| **Kinetic Aurora Minimal** | Variasi pita aurora dan *wireframe* dengan intensitas lebih rendah untuk penggunaan jangka panjang. |
-| **Off (Stock)** | Menonaktifkan animasi kanvas dan penimpaan CSS tanpa mencopot pemasangan. |
+| **Bioluminescent Aurora** | Deep navy backdrop with flowing aurora ribbons, slowly rotating wireframe geometry, and glowing cyan/magenta particles. |
+| **Black Hole Eclipse** | Eclipse core anchored to the right edge with a golden-red accretion disk that accelerates while the agent is actively generating responses. |
+| **Kinetic Aurora Minimal** | Subtler aurora ribbons and wireframe density tuned for long coding sessions. |
+| **Off (Stock)** | Disables canvas animations and CSS overrides without uninstalling the mod. |
 
-Fitur tambahan pada antarmuka:
-
-* **Garis batas gelombang meliuk:** Menggantikan garis tepi statis di antara bilah sisi dan bilah atas dengan tiga untaian gelombang sinus beranimasi serta bintang empat sisi (`✦`).
-* **Latar bintang bergerak:** Menampilkan partikel bintang berkelip dan lintasan meteor berkala di seluruh jendela, termasuk bilah sisi dan bilah atas.
-* **Panel pengatur terisolasi:** Dibungkus dalam *Shadow DOM* dan dapat dibuka melalui tombol **Themes** di pojok kanan bawah atau pintasan papan ketik `Ctrl + Alt + T`. Panel ini menyediakan pengaturan **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, dan **FPS Cap** (`24`, `30`, atau `60` FPS). Animasi berhenti otomatis saat jendela diminimalkan atau tidak aktif.
+Additional visual controls:
+- **Animated Wave Borders:** Replaces static sidebar/topbar dividers with three animated sine wave strands and four-point stars (`✦`).
+- **Dynamic Starfield:** Twinkling star particles and periodic meteors across the entire window, including sidebar and topbar.
+- **Isolated Settings Panel (Shadow DOM):** Trigger via the **Themes** button at the bottom-right corner or **`Ctrl + Alt + T`**. Supports **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, and **FPS Cap** (`24`, `30`, or `60` FPS). Animations automatically pause when the window is minimized or unfocused.
 
 ---
 
-## Struktur Berkas
+## Repository Structure
 
 ```text
 antigravity-local-themes/
 ├── README.md
-├── plugin.json                        # Manifes plugin resmi Antigravity
-├── theme-manager.mjs                  # Pengelola plugin sidecar, patch ASAR, backup, dan restore
-├── theme-preload.js                   # Modul tema kanvas, CSS, dan panel Shadow DOM
+├── README.id.md
+├── LICENSE
+├── plugin.json                        # Antigravity plugin manifest
+├── theme-manager.mjs                  # CLI manager for sidecar plugin, ASAR patch, backup & restore
+├── theme-preload.js                   # Canvas renderer, CSS theme overrides & Shadow DOM control panel
 ├── sidecars/
 │   └── theme-injector/
-│       ├── sidecar.json               # Konfigurasi sidecar Antigravity
-│       └── main.mjs                   # Sidecar loopback CDP (127.0.0.1) tanpa mengubah app.asar
+│       ├── sidecar.json               # Antigravity sidecar configuration
+│       └── main.mjs                   # Loopback CDP (127.0.0.1) injector without modifying app.asar
 └── tests/
-    └── theme-manager.test.mjs         # Pengujian otomatis untuk plugin sidecar, patch, dan pemulihan ASAR
+    └── theme-manager.test.mjs         # Automated node:test suite for sidecar, ASAR patch & SHA-256 restore
 ```
 
 ---
 
-## Prasyarat
+## Prerequisites
 
-* **Node.js** versi `18` atau lebih baru (disarankan `22.13+` karena menggunakan `WebSocket` bawaan pada mode Plugin Sidecar).
-* **Google Antigravity** versi desktop yang sudah terpasang.
-* Untuk **Mode Plugin Sidecar (disarankan):** Antigravity harus dijalankan dengan flag `--remote-debugging-port=0` (sudah aktif otomatis apabila menggunakan Agy Powertools, atau dapat ditambahkan pada pintasan peluncur aplikasi).
-* Untuk **Mode Patch `app.asar`:** Aplikasi Antigravity harus **ditutup sepenuhnya** (termasuk ikon pada *system tray*) sebelum menjalankan perintah `install` atau `restore`.
+- **Node.js** `18+` (`22.13+` recommended for built-in `WebSocket` in Sidecar Plugin mode).
+- **Google Antigravity** desktop application installed.
+- **For Sidecar Plugin Mode (Recommended):** Launch Antigravity with `--remote-debugging-port=0` (enabled automatically if using Agy Powertools, or add it to your app shortcut).
+- **For `app.asar` Patch Mode:** Fully quit Antigravity (including the system tray icon) before running `install` or `restore`.
 
 ---
 
-## Cara Penggunaan
+## Usage
 
-### Metode 1: Plugin Sidecar (Disarankan, tahan pembaruan aplikasi)
+### Method 1: Sidecar Plugin (Recommended — Survives App Updates)
 
-Metode ini memasang plugin ke `~/.gemini/config/plugins/antigravity-local-themes/` dan mengaktifkannya di `~/.gemini/config/config.json` tanpa mengubah `app.asar`.
-
-Memasang dan mengaktifkan plugin sidecar:
+Installs the plugin into `~/.gemini/config/plugins/antigravity-local-themes/` and enables it in `~/.gemini/config/config.json` without touching `app.asar`:
 
 ```powershell
+# Install and enable sidecar plugin
 node theme-manager.mjs install-plugin
-```
 
-Mencopot plugin sidecar:
-
-```powershell
+# Uninstall sidecar plugin
 node theme-manager.mjs uninstall-plugin
 ```
 
-Setelah pemasangan selesai, tutup dan buka kembali Antigravity, lalu tekan **`Ctrl + Alt + T`** (atau klik tombol **Themes** di pojok kanan bawah).
+Restart Antigravity, then press **`Ctrl + Alt + T`** (or click **Themes** in the bottom-right corner).
 
-### Metode 2: Patch `app.asar` (Alternatif tanpa flag debug)
-
-Memeriksa status dan kompatibilitas secara baca-saja:
+### Method 2: Static `app.asar` Patch (No Debug Flag Required)
 
 ```powershell
+# Read-only status and compatibility check
 node theme-manager.mjs status
 node theme-manager.mjs verify
-```
 
-Memasang ke `app.asar` (tutup Antigravity terlebih dahulu):
-
-```powershell
+# Patch app.asar (quit Antigravity completely first)
 node theme-manager.mjs install
-```
 
-Mengembalikan berkas `app.asar` ke kondisi awal (*Restore*):
-
-```powershell
+# Restore original app.asar byte-for-byte
 node theme-manager.mjs restore
-```
 
-Menentukan lokasi `app.asar` secara manual apabila berada di direktori khusus:
-
-```powershell
+# Specify a custom app.asar path if installed in a non-default directory
 node theme-manager.mjs install --path "D:\Apps\Antigravity\resources\app.asar"
 ```
 
 ---
 
-## Pengujian
+## Automated Testing
 
-Pengujian otomatis menggunakan modul bawaan `node:test` untuk memverifikasi kompilasi CommonJS, pemasangan dan pencopotan plugin sidecar, pembuatan cadangan SHA-256, idempotensi pemasangan ulang, serta pemulihan bita per bita:
+Run the built-in `node:test` suite to verify CommonJS compilation, sidecar install/uninstall, SHA-256 backup generation, install idempotency, and byte-for-byte restore:
 
-```powershell
+```bash
 node --test tests/theme-manager.test.mjs
 ```
 
 ---
 
-## Pemulihan dan Pembaruan Aplikasi
+## Recovery & App Updates
 
-* Pada **Mode Plugin Sidecar**, pembaruan resmi Google Antigravity tidak menghapus direktori `~/.gemini/config/plugins/` sehingga tema tetap aktif secara otomatis tanpa perlu pemasangan ulang.
-* Pada **Mode Patch `app.asar`**, pembaruan resmi menggantikan berkas `app.asar` dengan versi terbaru sehingga pengguna perlu menjalankan kembali `node theme-manager.mjs install` setelah pembaruan selesai.
-* Preferensi tema pengguna disimpan secara lokal di `localStorage` peramban internal (`agy_local_theme_prefs_v1`).
+- **Sidecar Plugin Mode:** Official Antigravity updates do not remove `~/.gemini/config/plugins/`, so themes remain active automatically.
+- **`app.asar` Patch Mode:** Official updates replace `app.asar` with a fresh build; re-run `node theme-manager.mjs install` after updating.
+- User theme preferences are stored locally in the app's `localStorage` (`agy_local_theme_prefs_v1`).
+
+---
+
+## License
+
+Licensed under the [MIT License](./LICENSE).
