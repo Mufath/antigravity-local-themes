@@ -43,6 +43,103 @@ This utility enforces strict system boundaries:
 
 ---
 
+## Architecture
+
+**Antigravity Local Themes** runs 100% offline with zero external runtime dependencies. It offers a recommended update-safe **Sidecar Plugin Mode** that injects `theme-preload.js` over loopback `127.0.0.1` CDP, alongside a **Static ASAR Patch Mode** gated by Electron fuse and `vm.Script` checks with byte-for-byte **SHA-256** backup and restore. Open the standalone [interactive architecture explorer](./docs/architecture-diagram.html) in a browser for pan/zoom, live node search, **L1/L2/L3** views (Overview, Install & Patch sequence, State Lifecycle), Light/Dark mode, and **SVG/PNG/PDF** export.
+
+```mermaid
+flowchart TB
+  actor_user(("Desktop User"))
+
+  subgraph layer_cli ["CLI & Safety Gates"]
+    cli_mgr["CLI Manager (theme-manager.mjs)"]
+    gate_verify["Fuse & VM Gate (theme-manager.mjs)"]
+  end
+
+  subgraph layer_sidecar ["Sidecar Plugin Mode"]
+    plugin_manifest["Plugin Manifest (plugin.json)"]
+    sidecar_cfg["Sidecar Spec (sidecar.json)"]
+    sidecar_main["CDP Injector (main.mjs)"]
+  end
+
+  subgraph layer_renderer ["Renderer Payload"]
+    preload_mod["Theme Overlay (theme-preload.js)"]
+  end
+
+  subgraph layer_storage ["Local Host State & Storage"]
+    config_store[("Plugin Config (config.json)")]
+    backup_store[("SHA-256 Backup (stock.bak)")]
+    app_asar[("Electron Archive (app.asar)")]
+  end
+
+  subgraph layer_ci ["Verification & CI"]
+    test_suite["Unit Tests (theme-manager.test.mjs)"]
+    ci_wf["GitHub Actions (ci.yml)"]
+  end
+
+  cdp_loopback["Loopback CDP (127.0.0.1)"]
+  desktop_ui["Antigravity Window & localStorage"]
+
+  actor_user -->|"Runs CLI"| cli_mgr
+  actor_user -->|"Ctrl+Alt+T / Themes"| desktop_ui
+
+  cli_mgr -->|"install/uninstall-plugin"| config_store
+  cli_mgr -->|"Copies bundle"| plugin_manifest
+  cli_mgr -->|"status / verify / install"| gate_verify
+  cli_mgr -->|"restore (SHA-256)"| backup_store
+
+  gate_verify -.->|"Validates vm.Script"| preload_mod
+  gate_verify -->|"Saves stock hash"| backup_store
+  gate_verify -->|"Repacks dist/preload.js"| app_asar
+  backup_store -.->|"Restores exact bytes"| app_asar
+
+  plugin_manifest -.->|"Declares sidecar"| sidecar_cfg
+  sidecar_cfg -->|"Runs node main.mjs"| sidecar_main
+  sidecar_main -->|"Reads payload"| preload_mod
+  sidecar_main -.->|"Polls /json/list + WS"| cdp_loopback
+  cdp_loopback -->|"Injects on load"| desktop_ui
+  app_asar -->|"Loads dist/preload.js"| desktop_ui
+
+  test_suite -->|"Tests exports"| cli_mgr
+  test_suite -->|"Checks CommonJS"| preload_mod
+  ci_wf -->|"node --test"| test_suite
+
+  class actor_user client
+  class cli_mgr,sidecar_main,preload_mod backend
+  class gate_verify security
+  class config_store,backup_store,app_asar data
+  class plugin_manifest,sidecar_cfg,test_suite,ci_wf infra
+  class cdp_loopback,desktop_ui external
+
+  classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+  classDef backend fill:#E0E7FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+  classDef data fill:#DCFCE7,stroke:#16A34A,stroke-width:1.5px,color:#14532D
+  classDef external fill:#FEF3C7,stroke:#D97706,stroke-width:1.5px,color:#78350F
+  classDef security fill:#FFE4E6,stroke:#E11D48,stroke-width:1.5px,color:#881337
+  classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,color:#0F172A
+
+  click cli_mgr "https://github.com/Mufath/antigravity-local-themes/blob/main/theme-manager.mjs" "Open theme-manager.mjs"
+  click gate_verify "https://github.com/Mufath/antigravity-local-themes/blob/main/theme-manager.mjs" "Inspect fuse and VM checks"
+  click plugin_manifest "https://github.com/Mufath/antigravity-local-themes/blob/main/plugin.json" "Open plugin.json"
+  click sidecar_cfg "https://github.com/Mufath/antigravity-local-themes/blob/main/sidecars/theme-injector/sidecar.json" "Open sidecar.json"
+  click sidecar_main "https://github.com/Mufath/antigravity-local-themes/blob/main/sidecars/theme-injector/main.mjs" "Open sidecar main.mjs"
+  click preload_mod "https://github.com/Mufath/antigravity-local-themes/blob/main/theme-preload.js" "Open theme-preload.js"
+  click test_suite "https://github.com/Mufath/antigravity-local-themes/blob/main/tests/theme-manager.test.mjs" "Open unit test suite"
+  click ci_wf "https://github.com/Mufath/antigravity-local-themes/blob/main/.github/workflows/ci.yml" "Open GitHub Actions CI"
+```
+
+| Component | Layer | Repository Path | Role |
+| :--- | :--- | :--- | :--- |
+| CLI Manager & Safety Gate | Backend / Security | [`theme-manager.mjs`](https://github.com/Mufath/antigravity-local-themes/blob/main/theme-manager.mjs) | Sidecar installer, Electron fuse check, `vm.Script` gate, atomic ASAR repack, SHA-256 backup/restore |
+| Plugin Manifest | Infra | [`plugin.json`](https://github.com/Mufath/antigravity-local-themes/blob/main/plugin.json) | Antigravity plugin metadata copied to `~/.gemini/config/plugins/` |
+| Sidecar Configuration | Infra | [`sidecars/theme-injector/sidecar.json`](https://github.com/Mufath/antigravity-local-themes/blob/main/sidecars/theme-injector/sidecar.json) | Declares persistent `node main.mjs` sidecar process |
+| CDP Injector Sidecar | Backend | [`sidecars/theme-injector/main.mjs`](https://github.com/Mufath/antigravity-local-themes/blob/main/sidecars/theme-injector/main.mjs) | Polls `127.0.0.1` `DevToolsActivePort` and injects overlay via built-in `WebSocket` |
+| Theme Overlay Payload | Backend | [`theme-preload.js`](https://github.com/Mufath/antigravity-local-themes/blob/main/theme-preload.js) | Canvas animations, CSS overrides, wave borders, starfield, Shadow DOM settings panel |
+| Automated Test Suite | Infra | [`tests/theme-manager.test.mjs`](https://github.com/Mufath/antigravity-local-themes/blob/main/tests/theme-manager.test.mjs) | `node:test` coverage for CommonJS compile, ASAR patch/restore, and plugin config |
+| CI Workflow | Infra | [`.github/workflows/ci.yml`](https://github.com/Mufath/antigravity-local-themes/blob/main/.github/workflows/ci.yml) | Runs unit tests on Node.js 22 for pushes and PRs to `main` |
+
+---
+
 ## Themes & Visual Features
 
 The renderer module (`theme-preload.js`) draws an animated canvas overlay using `mix-blend-mode: screen` so dark surfaces never obscure UI text, while unifying the sidebar, topbar, and workspace surfaces with a cohesive palette.

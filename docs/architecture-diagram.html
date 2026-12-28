@@ -1,0 +1,1489 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Architecture Diagram Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --dot: rgba(28, 25, 23, 0.10);
+      --surface: #FFFFFF;
+      --surface-soft: #F4F0E8;
+      --text: #1C1917;
+      --text-secondary: #57534E;
+      --border: rgba(28, 25, 23, 0.12);
+      --accent: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --shadow: 0 4px 20px rgba(28, 25, 23, 0.08);
+      --highlight: #2563EB;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0F172A;
+      --dot: rgba(148, 163, 184, 0.14);
+      --surface: #1E293B;
+      --surface-soft: #0B1220;
+      --text: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --border: rgba(148, 163, 184, 0.22);
+      --accent: #60A5FA;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --highlight: #38BDF8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--text);
+    }
+
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-branch {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      width: 165px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--surface-soft); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background: #1E40AF;
+      border-color: #1E40AF;
+      color: #FFFFFF;
+    }
+    [data-theme="dark"] .btn-primary:hover {
+      background: #3B82F6;
+      border-color: #3B82F6;
+      color: #FFFFFF;
+    }
+
+    .zoom-readout {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .viewport.dragging { cursor: grabbing; }
+
+    .stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      padding: 0;
+      will-change: transform;
+    }
+
+    .stage svg {
+      display: block;
+      max-width: none !important;
+      user-select: none;
+    }
+
+    .stage svg .node.interactive-node {
+      cursor: pointer;
+      transition: opacity 150ms ease, filter 150ms ease;
+    }
+
+    .stage svg .node.interactive-node:hover rect,
+    .stage svg .node.interactive-node:hover polygon,
+    .stage svg .node.interactive-node:hover path {
+      filter: brightness(0.97);
+    }
+
+    .stage svg .node.is-dimmed { opacity: 0.25; }
+    .stage svg .node.is-selected rect,
+    .stage svg .node.is-selected polygon,
+    .stage svg .node.is-selected path {
+      stroke: var(--highlight) !important;
+      stroke-width: 3px !important;
+    }
+
+    [data-theme="dark"] .stage svg .row-rect-odd path,
+    [data-theme="dark"] .stage svg .row-rect-odd rect,
+    [data-theme="dark"] .stage svg .attributeBoxOdd {
+      fill: #1E293B !important;
+    }
+    [data-theme="dark"] .stage svg .row-rect-even path,
+    [data-theme="dark"] .stage svg .row-rect-even rect,
+    [data-theme="dark"] .stage svg .attributeBoxEven {
+      fill: #0F172A !important;
+    }
+    [data-theme="dark"] .stage svg .divider path {
+      stroke: #475569 !important;
+    }
+    .stage svg .edgeLabel rect,
+    .stage svg .labelBkg {
+      rx: 5px;
+      ry: 5px;
+      fill: var(--surface) !important;
+      background-color: var(--surface) !important;
+      stroke: var(--border) !important;
+      stroke-width: 0.75px !important;
+      opacity: 1 !important;
+    }
+    .stage svg .er.relationshipLabelBox,
+    .stage svg .relationshipLabelBox {
+      fill: var(--surface) !important;
+      stroke: var(--border) !important;
+      stroke-width: 0.75px !important;
+      opacity: 1 !important;
+    }
+    .stage svg .cluster-label text {
+      font-weight: 700 !important;
+    }
+
+    .legend {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      white-space: nowrap;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 76px;
+      right: 14px;
+      bottom: 54px;
+      width: min(360px, calc(100vw - 28px));
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      transform: translateX(calc(100% + 28px));
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .layer-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: capitalize;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .drawer-summary {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .section-label {
+      margin: 0 0 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .path-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .path-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+
+    .path-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .node-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .node-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .status-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 520px;
+      padding: 18px 22px;
+      border-radius: 14px;
+      border: 1px solid #FCA5A5;
+      background: #FEF2F2;
+      color: #7F1D1D;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+      z-index: 30;
+    }
+
+    @media (max-width: 1080px) {
+      .hint { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      .search-input { width: 120px; }
+      .drawer { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 56vh; }
+    }
+
+    .print-header { display: none; }
+
+    @media print {
+      @page { size: landscape; margin: 10mm; }
+      html, body {
+        width: auto;
+        height: auto;
+        overflow: visible !important;
+        background: var(--bg) !important;
+        background-image: none !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .topbar, .drawer, .legend, .hint, .status-box { display: none !important; }
+      .print-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 0 0 8px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text);
+      }
+      .print-header small {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+      .viewport {
+        position: static !important;
+        inset: auto !important;
+        overflow: visible !important;
+      }
+      .stage {
+        position: static !important;
+        transform: none !important;
+        display: flex;
+        justify-content: center;
+      }
+      .stage svg {
+        width: 100% !important;
+        height: auto !important;
+        max-width: 100% !important;
+        max-height: 175mm !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-title" id="repo-title">Architecture Explorer</span>
+      <span class="brand-branch" id="repo-branch">main</span>
+    </div>
+    <nav class="tabs" id="view-tabs" aria-label="Diagram views"></nav>
+    <div class="controls">
+      <input class="search-input" id="search-input" type="search" placeholder="Search nodes..." aria-label="Search diagram nodes" />
+      <button class="btn" id="zoom-out" type="button" title="Zoom out">-</button>
+      <span class="zoom-readout" id="zoom-readout">100%</span>
+      <button class="btn" id="zoom-in" type="button" title="Zoom in">+</button>
+      <button class="btn" id="zoom-fit" type="button">Fit</button>
+      <button class="btn" id="theme-toggle" type="button">Dark</button>
+      <button class="btn" id="copy-mmd" type="button">Copy Mermaid</button>
+      <button class="btn" id="export-svg" type="button">SVG</button>
+      <button class="btn btn-primary" id="export-png" type="button">Export PNG</button>
+      <button class="btn" id="export-pdf" type="button">PDF</button>
+    </div>
+  </header>
+
+  <div class="print-header" id="print-header">
+    <strong id="print-title">Architecture Diagram</strong>
+    <small id="print-meta"></small>
+  </div>
+
+  <main class="viewport" id="viewport" aria-label="Interactive architecture diagram canvas">
+    <div class="stage" id="stage"></div>
+  </main>
+
+  <aside class="drawer" id="drawer" aria-label="Component details" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <span class="layer-pill" id="drawer-layer">component</span>
+        <h2 class="drawer-title" id="drawer-title">Select a node</h2>
+      </div>
+      <button class="btn" id="drawer-close" type="button" aria-label="Close details">x</button>
+    </div>
+    <div class="drawer-body">
+      <p class="drawer-summary" id="drawer-summary"></p>
+      <div id="drawer-paths-wrap">
+        <h3 class="section-label">Source Paths</h3>
+        <ul class="path-list" id="drawer-paths"></ul>
+      </div>
+      <div id="drawer-in-wrap">
+        <h3 class="section-label">Incoming</h3>
+        <div class="chip-row" id="drawer-in"></div>
+      </div>
+      <div id="drawer-out-wrap">
+        <h3 class="section-label">Outgoing</h3>
+        <div class="chip-row" id="drawer-out"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="legend" aria-label="Layer legend">
+    <span class="legend-item"><span class="swatch" style="background:#E0F2FE"></span>Client</span>
+    <span class="legend-item"><span class="swatch" style="background:#E0E7FF"></span>Backend</span>
+    <span class="legend-item"><span class="swatch" style="background:#DCFCE7"></span>Data</span>
+    <span class="legend-item"><span class="swatch" style="background:#FEF3C7"></span>External</span>
+    <span class="legend-item"><span class="swatch" style="background:#FFE4E6"></span>Security</span>
+    <span class="legend-item"><span class="swatch" style="background:#F1F5F9"></span>Infra / CI</span>
+  </div>
+
+  <div class="hint">Drag to pan | Scroll to zoom | Click a node to inspect | Esc to close</div>
+  <div class="status-box" id="status-box" role="alert"></div>
+
+  <!-- Replace DIAGRAM_DATA below with your repository's generated JSON -->
+  <script id="diagram-data" type="application/json">
+  
+{
+  "repo": "Mufath/antigravity-local-themes",
+  "branch": "main",
+  "githubBaseUrl": "https://github.com/Mufath/antigravity-local-themes",
+  "summary": "100% offline desktop theme utility supporting both update-safe Sidecar Plugin CDP injection (127.0.0.1 loopback) and static dist/preload.js ASAR patching with SHA-256 backup and restore.",
+  "views": [
+    {
+      "id": "overview",
+      "label": "Overview (L1)",
+      "type": "flowchart",
+      "mermaid": "flowchart TB\n  actor_user((\"Desktop User\"))\n\n  subgraph layer_cli [\"CLI & Safety Gates\"]\n    cli_mgr[\"CLI Manager (theme-manager.mjs)\"]\n    gate_verify[\"Fuse & VM Gate (theme-manager.mjs)\"]\n  end\n\n  subgraph layer_sidecar [\"Sidecar Plugin Mode\"]\n    plugin_manifest[\"Plugin Manifest (plugin.json)\"]\n    sidecar_cfg[\"Sidecar Spec (sidecar.json)\"]\n    sidecar_main[\"CDP Injector (main.mjs)\"]\n  end\n\n  subgraph layer_renderer [\"Renderer Payload\"]\n    preload_mod[\"Theme Overlay (theme-preload.js)\"]\n  end\n\n  subgraph layer_storage [\"Local Host State & Storage\"]\n    config_store[(\"Plugin Config (config.json)\")]\n    backup_store[(\"SHA-256 Backup (stock.bak)\")]\n    app_asar[(\"Electron Archive (app.asar)\")]\n  end\n\n  subgraph layer_ci [\"Verification & CI\"]\n    test_suite[\"Unit Tests (theme-manager.test.mjs)\"]\n    ci_wf[\"GitHub Actions (ci.yml)\"]\n  end\n\n  cdp_loopback[\"Loopback CDP (127.0.0.1)\"]\n  desktop_ui[\"Antigravity Window & localStorage\"]\n\n  actor_user -->|\"Runs CLI\"| cli_mgr\n  actor_user -->|\"Ctrl+Alt+T / Themes\"| desktop_ui\n\n  cli_mgr -->|\"install/uninstall-plugin\"| config_store\n  cli_mgr -->|\"Copies bundle\"| plugin_manifest\n  cli_mgr -->|\"status / verify / install\"| gate_verify\n  cli_mgr -->|\"restore (SHA-256)\"| backup_store\n\n  gate_verify -.->|\"Validates vm.Script\"| preload_mod\n  gate_verify -->|\"Saves stock hash\"| backup_store\n  gate_verify -->|\"Repacks dist/preload.js\"| app_asar\n  backup_store -.->|\"Restores exact bytes\"| app_asar\n\n  plugin_manifest -.->|\"Declares sidecar\"| sidecar_cfg\n  sidecar_cfg -->|\"Runs node main.mjs\"| sidecar_main\n  sidecar_main -->|\"Reads payload\"| preload_mod\n  sidecar_main -.->|\"Polls /json/list + WS\"| cdp_loopback\n  cdp_loopback -->|\"Injects on load\"| desktop_ui\n  app_asar -->|\"Loads dist/preload.js\"| desktop_ui\n\n  test_suite -->|\"Tests exports\"| cli_mgr\n  test_suite -->|\"Checks CommonJS\"| preload_mod\n  ci_wf -->|\"node --test\"| test_suite\n\n  class actor_user client\n  class cli_mgr,sidecar_main,preload_mod backend\n  class gate_verify security\n  class config_store,backup_store,app_asar data\n  class plugin_manifest,sidecar_cfg,test_suite,ci_wf infra\n  class cdp_loopback,desktop_ui external"
+    },
+    {
+      "id": "install_patch_seq",
+      "label": "Install & Patch Flow (L2)",
+      "type": "sequence",
+      "mermaid": "sequenceDiagram\n  autonumber\n  actor User as Desktop User\n  participant CLI as theme-manager.mjs\n  participant Gate as Fuse & VM Check\n  participant Backup as SHA-256 Backup\n  participant ASAR as app.asar\n  participant Sidecar as main.mjs + CDP\n\n  opt Recommended: Sidecar Plugin Mode\n    User->>CLI: install-plugin\n    CLI-->>Sidecar: Copy plugin + enable config.json\n    loop Every 3000ms\n      Sidecar->>Sidecar: Read DevToolsActivePort (127.0.0.1)\n      Sidecar-->>User: Inject theme-preload.js over WS\n    end\n  end\n\n  opt Alternative: Static ASAR Patch Mode\n    User->>CLI: install\n    CLI->>Gate: checkAsarIntegrityFuse + vm.Script\n    alt Fuse enabled or syntax invalid\n      Gate-->>User: Refuse patch safely\n    else Safe to patch\n      Gate->>Backup: Write stock.bak + stock.json\n      Gate->>ASAR: Atomic repack dist/preload.js only\n      ASAR-->>User: Return patched SHA-256\n    end\n  end\n\n  opt Byte-for-Byte Restore\n    User->>CLI: restore\n    CLI->>Backup: Verify stock.bak SHA-256\n    Backup->>ASAR: Atomic replace with stock bytes\n    ASAR-->>User: Confirm matching SHA-256\n  end"
+    },
+    {
+      "id": "asar_lifecycle",
+      "label": "State Lifecycle (L3)",
+      "type": "state",
+      "mermaid": "stateDiagram-v2\n  state \"Static ASAR Patch Lifecycle\" as asar_life {\n    [*] --> stock\n    stock --> verified: inspectArchive\n    verified --> refused: fuse on or error\n    verified --> backed_up: write stock.bak\n    backed_up --> patched: repack preload.js\n    patched --> patched: re-install idempotent\n    patched --> stock: restore SHA-256\n    patched --> stock: app update\n  }\n\n  state \"Sidecar Plugin Lifecycle\" as plugin_life {\n    [*] --> uninstalled\n    uninstalled --> enabled: install-plugin\n    enabled --> waiting_cdp: sidecar start\n    waiting_cdp --> injected: DevToolsActivePort up\n    injected --> waiting_cdp: window closed\n    enabled --> uninstalled: uninstall-plugin\n    injected --> uninstalled: uninstall-plugin\n  }"
+    }
+  ],
+  "nodes": {
+    "actor_user": {
+      "label": "Desktop User",
+      "layer": "client",
+      "summary": "Runs offline Node.js CLI commands and opens the Shadow DOM Themes panel via Ctrl+Alt+T or the bottom-right Themes button.",
+      "paths": [
+        {
+          "path": "README.md",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [],
+        "out": [
+          "cli_mgr",
+          "desktop_ui"
+        ]
+      }
+    },
+    "cli_mgr": {
+      "label": "CLI Manager (theme-manager.mjs)",
+      "layer": "backend",
+      "summary": "Zero-dependency Node.js CLI and library implementing status, verify, install-plugin, uninstall-plugin, install, and restore.",
+      "paths": [
+        {
+          "path": "theme-manager.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "actor_user",
+          "test_suite"
+        ],
+        "out": [
+          "config_store",
+          "plugin_manifest",
+          "gate_verify",
+          "backup_store"
+        ]
+      }
+    },
+    "gate_verify": {
+      "label": "Fuse & VM Gate (theme-manager.mjs)",
+      "layer": "security",
+      "summary": "Checks Electron EnableEmbeddedAsarIntegrityValidation fuse, verifies productName, strips prior markers idempotently, and compiles merged preload.js via vm.Script before atomic write.",
+      "paths": [
+        {
+          "path": "theme-manager.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "cli_mgr"
+        ],
+        "out": [
+          "preload_mod",
+          "backup_store",
+          "app_asar"
+        ]
+      }
+    },
+    "plugin_manifest": {
+      "label": "Plugin Manifest (plugin.json)",
+      "layer": "infra",
+      "summary": "Official Antigravity plugin descriptor (v1.1.0) copied into ~/.gemini/config/plugins/antigravity-local-themes/.",
+      "paths": [
+        {
+          "path": "plugin.json",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "cli_mgr"
+        ],
+        "out": [
+          "sidecar_cfg"
+        ]
+      }
+    },
+    "sidecar_cfg": {
+      "label": "Sidecar Spec (sidecar.json)",
+      "layer": "infra",
+      "summary": "Configures Antigravity to run node main.mjs with restart_policy always and no external web UI.",
+      "paths": [
+        {
+          "path": "sidecars/theme-injector/sidecar.json",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "plugin_manifest"
+        ],
+        "out": [
+          "sidecar_main"
+        ]
+      }
+    },
+    "sidecar_main": {
+      "label": "CDP Injector (main.mjs)",
+      "layer": "backend",
+      "summary": "Polls 127.0.0.1 DevToolsActivePort every 3000ms, filters eligible localhost page targets, and injects theme-preload.js via built-in WebSocket CDP.",
+      "paths": [
+        {
+          "path": "sidecars/theme-injector/main.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "sidecar_cfg"
+        ],
+        "out": [
+          "preload_mod",
+          "cdp_loopback"
+        ]
+      }
+    },
+    "preload_mod": {
+      "label": "Theme Overlay (theme-preload.js)",
+      "layer": "backend",
+      "summary": "Canvas overlay renderer (mix-blend-mode: screen), CSS palette overrides, braided wave borders, starfield, Shadow DOM settings panel, and localStorage prefs.",
+      "paths": [
+        {
+          "path": "theme-preload.js",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "gate_verify",
+          "sidecar_main",
+          "test_suite"
+        ],
+        "out": []
+      }
+    },
+    "config_store": {
+      "label": "Plugin Config (config.json)",
+      "layer": "data",
+      "summary": "Host config (~/.gemini/config/config.json) updated atomically by installPlugin and uninstallPlugin while preserving unrelated plugins and settings.",
+      "paths": [
+        {
+          "path": "theme-manager.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "cli_mgr"
+        ],
+        "out": []
+      }
+    },
+    "backup_store": {
+      "label": "SHA-256 Backup (stock.bak)",
+      "layer": "data",
+      "summary": "Host backup store (~/.gemini/antigravity-local-themes/backups/app.asar.stock.bak and app.asar.stock.json) verified on backup and restore.",
+      "paths": [
+        {
+          "path": "theme-manager.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "cli_mgr",
+          "gate_verify"
+        ],
+        "out": [
+          "app_asar"
+        ]
+      }
+    },
+    "app_asar": {
+      "label": "Electron Archive (app.asar)",
+      "layer": "data",
+      "summary": "Host Antigravity archive. Static mode repacks only dist/preload.js with updated integrity block hashes; dist/main.js and dist/utils.js stay untouched.",
+      "paths": [
+        {
+          "path": "theme-manager.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "gate_verify",
+          "backup_store"
+        ],
+        "out": [
+          "desktop_ui"
+        ]
+      }
+    },
+    "test_suite": {
+      "label": "Unit Tests (theme-manager.test.mjs)",
+      "layer": "infra",
+      "summary": "Built-in node:test suite covering CommonJS syntax, synthetic ASAR backup/patch/idempotency/restore, and plugin config preservation.",
+      "paths": [
+        {
+          "path": "tests/theme-manager.test.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "ci_wf"
+        ],
+        "out": [
+          "cli_mgr",
+          "preload_mod"
+        ]
+      }
+    },
+    "ci_wf": {
+      "label": "GitHub Actions (ci.yml)",
+      "layer": "infra",
+      "summary": "Runs node --test tests/theme-manager.test.mjs on ubuntu-latest with Node.js 22 on pushes and pull requests to main.",
+      "paths": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [],
+        "out": [
+          "test_suite"
+        ]
+      }
+    },
+    "cdp_loopback": {
+      "label": "Loopback CDP (127.0.0.1)",
+      "layer": "external",
+      "summary": "Local-only Chrome DevTools Protocol exposed via DevToolsActivePort when launched with --remote-debugging-port=0.",
+      "paths": [
+        {
+          "path": "sidecars/theme-injector/main.mjs",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "sidecar_main"
+        ],
+        "out": [
+          "desktop_ui"
+        ]
+      }
+    },
+    "desktop_ui": {
+      "label": "Antigravity Window & localStorage",
+      "layer": "external",
+      "summary": "Target Electron renderer window displaying animated canvas themes and storing preferences under agy_local_theme_prefs_v1.",
+      "paths": [
+        {
+          "path": "theme-preload.js",
+          "kind": "file"
+        }
+      ],
+      "connections": {
+        "in": [
+          "actor_user",
+          "cdp_loopback",
+          "app_asar"
+        ],
+        "out": []
+      }
+    }
+  }
+}
+  </script>
+
+  <script type="module">
+    const CLASS_DEFS = {
+      light: [
+        'classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E',
+        'classDef backend fill:#E0E7FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B',
+        'classDef data fill:#DCFCE7,stroke:#16A34A,stroke-width:1.5px,color:#14532D',
+        'classDef external fill:#FEF3C7,stroke:#D97706,stroke-width:1.5px,color:#78350F',
+        'classDef security fill:#FFE4E6,stroke:#E11D48,stroke-width:1.5px,color:#881337',
+        'classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,color:#0F172A'
+      ].join('\n'),
+      dark: [
+        'classDef client fill:#0C4A6E,stroke:#38BDF8,stroke-width:1.5px,color:#E0F2FE',
+        'classDef backend fill:#312E81,stroke:#818CF8,stroke-width:1.5px,color:#E0E7FF',
+        'classDef data fill:#14532D,stroke:#4ADE80,stroke-width:1.5px,color:#DCFCE7',
+        'classDef external fill:#78350F,stroke:#FBBF24,stroke-width:1.5px,color:#FEF3C7',
+        'classDef security fill:#881337,stroke:#FB7185,stroke-width:1.5px,color:#FFE4E6',
+        'classDef infra fill:#1E293B,stroke:#94A3B8,stroke-width:1.5px,color:#F1F5F9'
+      ].join('\n')
+    };
+
+    const MERMAID_THEME_VARS = {
+      light: {
+        background: '#FAF8F5',
+        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        primaryColor: '#E0E7FF',
+        primaryBorderColor: '#4F46E5',
+        primaryTextColor: '#1C1917',
+        secondaryColor: '#E0F2FE',
+        secondaryBorderColor: '#0284C7',
+        secondaryTextColor: '#0C4A6E',
+        tertiaryColor: '#F4F0E8',
+        tertiaryBorderColor: '#CBD5E1',
+        tertiaryTextColor: '#1C1917',
+        mainBkg: '#FFFFFF',
+        nodeBorder: '#94A3B8',
+        clusterBkg: '#F4F0E8',
+        clusterBorder: '#CBD5E1',
+        titleColor: '#1C1917',
+        textColor: '#1C1917',
+        lineColor: '#475569',
+        edgeLabelBackground: '#FAF8F5',
+        actorBkg: '#E0F2FE',
+        actorBorder: '#0284C7',
+        actorTextColor: '#0C4A6E',
+        actorLineColor: '#94A3B8',
+        signalColor: '#334155',
+        signalTextColor: '#1C1917',
+        labelBoxBkgColor: '#FFFFFF',
+        labelBoxBorderColor: '#CBD5E1',
+        labelTextColor: '#1C1917',
+        noteBkgColor: '#FEF3C7',
+        noteBorderColor: '#D97706',
+        noteTextColor: '#78350F',
+        activationBkgColor: '#DBEAFE',
+        activationBorderColor: '#2563EB',
+        attributeBackgroundColorOdd: '#FFFFFF',
+        attributeBackgroundColorEven: '#F8FAFC'
+      },
+      dark: {
+        background: '#0F172A',
+        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        primaryColor: '#312E81',
+        primaryBorderColor: '#818CF8',
+        primaryTextColor: '#F1F5F9',
+        secondaryColor: '#0C4A6E',
+        secondaryBorderColor: '#38BDF8',
+        secondaryTextColor: '#E0F2FE',
+        tertiaryColor: '#1E293B',
+        tertiaryBorderColor: '#475569',
+        tertiaryTextColor: '#F1F5F9',
+        mainBkg: '#1E293B',
+        nodeBorder: '#64748B',
+        clusterBkg: '#1E293B',
+        clusterBorder: '#475569',
+        titleColor: '#F1F5F9',
+        textColor: '#F1F5F9',
+        lineColor: '#94A3B8',
+        edgeLabelBackground: '#0F172A',
+        actorBkg: '#0C4A6E',
+        actorBorder: '#38BDF8',
+        actorTextColor: '#E0F2FE',
+        actorLineColor: '#475569',
+        signalColor: '#CBD5E1',
+        signalTextColor: '#F1F5F9',
+        labelBoxBkgColor: '#1E293B',
+        labelBoxBorderColor: '#475569',
+        labelTextColor: '#F1F5F9',
+        noteBkgColor: '#451A03',
+        noteBorderColor: '#FBBF24',
+        noteTextColor: '#FEF3C7',
+        activationBkgColor: '#1E3A8A',
+        activationBorderColor: '#60A5FA',
+        attributeBackgroundColorOdd: '#1E293B',
+        attributeBackgroundColorEven: '#0F172A'
+      }
+    };
+
+    const data = JSON.parse(document.getElementById('diagram-data').textContent || '{}');
+    const nodesMap = data.nodes || {};
+    const views = Array.isArray(data.views) ? data.views : [];
+
+    const state = {
+      theme: 'light',
+      viewIndex: 0,
+      selectedId: null,
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      natW: 800,
+      natH: 600,
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      lastSvg: ''
+    };
+
+    const viewport = document.getElementById('viewport');
+    const topbar = document.querySelector('.topbar');
+    const stage = document.getElementById('stage');
+    const zoomReadout = document.getElementById('zoom-readout');
+    const tabsEl = document.getElementById('view-tabs');
+    const drawer = document.getElementById('drawer');
+    const statusBox = document.getElementById('status-box');
+    const searchInput = document.getElementById('search-input');
+
+    document.getElementById('repo-title').textContent = data.repo || 'Architecture Explorer';
+    document.getElementById('repo-branch').textContent = data.branch || 'main';
+    document.title = `${data.repo || 'Repository'} | Architecture Diagram`;
+
+    function safeGithubUrl(entry) {
+      const base = String(data.githubBaseUrl || '').replace(/\/+$/, '');
+      const cleanPath = String(entry.path || '').replace(/^\/+/, '');
+      if (!base || !cleanPath) return '';
+      if (!/^https:\/\/github\.com\//i.test(base) && !/^https:\/\//i.test(base)) return '';
+      const segment = entry.kind === 'file' ? 'blob' : 'tree';
+      const branch = encodeURIComponent(data.branch || 'main');
+      const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+      return `${base}/${segment}/${branch}/${encodedPath}`;
+    }
+
+    function showError(msg) {
+      statusBox.textContent = msg;
+      statusBox.style.display = 'block';
+    }
+
+    function hideError() {
+      statusBox.style.display = 'none';
+    }
+
+    function applyTransform() {
+      stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+      zoomReadout.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function fitToViewport() {
+      const svg = stage.querySelector('svg');
+      if (!svg || !state.natW || !state.natH) return;
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const topBarBottom = topbar ? topbar.getBoundingClientRect().bottom : 72;
+      const padTop = topBarBottom + 20;
+      const padBottom = 64;
+      const padSide = 32;
+      const availW = Math.max(200, vw - padSide * 2);
+      const availH = Math.max(200, vh - padTop - padBottom);
+      const fitScale = Math.min(availW / state.natW, availH / state.natH, 1.4);
+      state.scale = Math.max(0.15, Math.min(4, fitScale));
+      state.tx = (vw - state.natW * state.scale) / 2;
+      state.ty = padTop + (availH - state.natH * state.scale) / 2;
+      applyTransform();
+    }
+
+    function zoomAround(cx, cy, factor) {
+      const next = Math.max(0.15, Math.min(4, state.scale * factor));
+      const ratio = next / state.scale;
+      state.tx = cx - (cx - state.tx) * ratio;
+      state.ty = cy - (cy - state.ty) * ratio;
+      state.scale = next;
+      applyTransform();
+    }
+
+    function extractNodeId(svgNode) {
+      const rawId = svgNode.getAttribute('id') || '';
+      const keys = Object.keys(nodesMap).sort((a, b) => b.length - a.length);
+      for (const key of keys) {
+        const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = new RegExp(`(?:^|flowchart-|-)${escaped}(?:-\\d+)?$`);
+        if (pattern.test(rawId)) {
+          return key;
+        }
+      }
+      return null;
+    }
+
+    function highlightSelection() {
+      const query = searchInput.value.trim().toLowerCase();
+      stage.querySelectorAll('svg .node').forEach((el) => {
+        const id = extractNodeId(el);
+        const info = id ? nodesMap[id] : null;
+        el.classList.toggle('is-selected', Boolean(id && id === state.selectedId));
+        if (!query) {
+          el.classList.remove('is-dimmed');
+          return;
+        }
+        const hay = `${id || ''} ${info?.label || ''} ${info?.layer || ''} ${info?.summary || ''}`.toLowerCase();
+        el.classList.toggle('is-dimmed', !hay.includes(query));
+      });
+    }
+
+    function fillChips(container, wrap, ids) {
+      container.replaceChildren();
+      const valid = (ids || []).filter((id) => nodesMap[id]);
+      wrap.style.display = valid.length ? 'block' : 'none';
+      valid.forEach((id) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'node-chip';
+        btn.textContent = nodesMap[id].label || id;
+        btn.addEventListener('click', () => openDrawer(id));
+        container.appendChild(btn);
+      });
+    }
+
+    function openDrawer(nodeId) {
+      const info = nodesMap[nodeId];
+      if (!info) return;
+      state.selectedId = nodeId;
+      document.getElementById('drawer-layer').textContent = info.layer || 'component';
+      document.getElementById('drawer-title').textContent = info.label || nodeId;
+      document.getElementById('drawer-summary').textContent = info.summary || '';
+
+      const pathsEl = document.getElementById('drawer-paths');
+      pathsEl.replaceChildren();
+      const paths = Array.isArray(info.paths) ? info.paths : [];
+      document.getElementById('drawer-paths-wrap').style.display = paths.length ? 'block' : 'none';
+      paths.forEach((entry) => {
+        const li = document.createElement('li');
+        const url = safeGithubUrl(entry);
+        const item = document.createElement(url ? 'a' : 'span');
+        item.className = 'path-link';
+        if (url) {
+          item.href = url;
+          item.target = '_blank';
+          item.rel = 'noopener noreferrer';
+        }
+        const label = document.createElement('span');
+        label.textContent = entry.path;
+        const badge = document.createElement('span');
+        badge.textContent = entry.kind === 'dir' ? 'dir' : 'file';
+        badge.style.opacity = '0.65';
+        item.appendChild(label);
+        item.appendChild(badge);
+        li.appendChild(item);
+        pathsEl.appendChild(li);
+      });
+
+      fillChips(document.getElementById('drawer-in'), document.getElementById('drawer-in-wrap'), info.connections?.in);
+      fillChips(document.getElementById('drawer-out'), document.getElementById('drawer-out-wrap'), info.connections?.out);
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+      highlightSelection();
+    }
+
+    function closeDrawer() {
+      state.selectedId = null;
+      drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden', 'true');
+      highlightSelection();
+    }
+
+    function composeMermaid(view) {
+      const source = String(view?.mermaid || '').trim();
+      if (!source) return '';
+      if (view.type === 'flowchart' && !/classDef\s+/i.test(source)) {
+        return `${source}\n\n${CLASS_DEFS[state.theme]}`;
+      }
+      return source;
+    }
+
+    let mermaidApi = null;
+    let elkEnabled = false;
+
+    async function loadMermaid() {
+      if (mermaidApi) return mermaidApi;
+      const mod = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      mermaidApi = mod.default;
+      try {
+        const elkMod = await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0/dist/mermaid-layout-elk.esm.min.mjs');
+        const elkLayouts = elkMod.default || elkMod;
+        if (typeof mermaidApi.registerLayoutLoaders === 'function' && elkLayouts) {
+          mermaidApi.registerLayoutLoaders(elkLayouts);
+          elkEnabled = true;
+        }
+      } catch {
+        // Fallback gracefully to default dagre layout if ELK bundle is unavailable
+        elkEnabled = false;
+      }
+      return mermaidApi;
+    }
+
+    async function renderActiveView() {
+      hideError();
+      const view = views[state.viewIndex];
+      if (!view) {
+        showError('No diagram views found in DIAGRAM_DATA.');
+        return;
+      }
+      try {
+        const mermaid = await loadMermaid();
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: 'base',
+          themeVariables: MERMAID_THEME_VARS[state.theme],
+          layout: elkEnabled && view.type === 'flowchart' ? 'elk' : 'dagre',
+          elk: {
+            mergeEdges: false,
+            nodePlacementStrategy: 'NETWORK_SIMPLEX',
+            cycleBreakingStrategy: 'GREEDY'
+          },
+          flowchart: {
+            curve: view.type === 'state' ? 'basis' : 'linear',
+            htmlLabels: false,
+            padding: 14,
+            nodeSpacing: 34,
+            rankSpacing: 60,
+            subGraphTitleMargin: { top: 8, bottom: 12 }
+          },
+          sequence: { useMaxWidth: false, actorMargin: 44, messageMargin: 34 },
+          er: { useMaxWidth: false, entityPadding: 14, minEntityWidth: 140, layoutDirection: 'TB' },
+          state: {
+            useMaxWidth: false,
+            curve: 'basis',
+            nodeSpacing: 44,
+            rankSpacing: 52,
+            padding: 12,
+            dividerMargin: 12,
+            sizeUnit: 5
+          },
+          fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif"
+        });
+        const renderId = `diagram-${view.id}-${Date.now()}`;
+        const { svg } = await mermaid.render(renderId, composeMermaid(view));
+        stage.innerHTML = svg;
+
+        const svgEl = stage.querySelector('svg');
+        if (svgEl) {
+          const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+          let natW = vb && vb.width ? vb.width : 0;
+          let natH = vb && vb.height ? vb.height : 0;
+          if (!natW || !natH) {
+            const bb = svgEl.getBBox();
+            natW = bb.width + 24;
+            natH = bb.height + 24;
+          }
+          state.natW = Math.ceil(natW);
+          state.natH = Math.ceil(natH);
+          svgEl.setAttribute('width', String(state.natW));
+          svgEl.setAttribute('height', String(state.natH));
+          svgEl.style.width = `${state.natW}px`;
+          svgEl.style.height = `${state.natH}px`;
+          svgEl.style.maxWidth = 'none';
+          state.lastSvg = svgEl.outerHTML;
+        } else {
+          state.lastSvg = svg;
+        }
+
+        stage.querySelectorAll('svg .node').forEach((el) => {
+          const id = extractNodeId(el);
+          if (!id) return;
+          el.classList.add('interactive-node');
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('role', 'button');
+          el.setAttribute('aria-label', nodesMap[id].label || id);
+          el.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openDrawer(id);
+          });
+          el.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              openDrawer(id);
+            }
+          });
+        });
+
+        highlightSelection();
+        requestAnimationFrame(fitToViewport);
+      } catch (err) {
+        showError(`Could not render Mermaid diagram: ${err && err.message ? err.message : String(err)}`);
+      }
+    }
+
+    function renderTabs() {
+      tabsEl.replaceChildren();
+      if (views.length <= 1) {
+        tabsEl.style.display = 'none';
+        return;
+      }
+      tabsEl.style.display = 'flex';
+      views.forEach((view, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tab-btn';
+        btn.textContent = view.label || view.id;
+        btn.setAttribute('aria-selected', String(idx === state.viewIndex));
+        btn.addEventListener('click', () => {
+          if (state.viewIndex === idx) return;
+          state.viewIndex = idx;
+          closeDrawer();
+          renderTabs();
+          renderActiveView();
+        });
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    viewport.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('.interactive-node')) return;
+      state.dragging = true;
+      state.startX = ev.clientX - state.tx;
+      state.startY = ev.clientY - state.ty;
+      viewport.classList.add('dragging');
+      viewport.setPointerCapture(ev.pointerId);
+    });
+
+    viewport.addEventListener('pointermove', (ev) => {
+      if (!state.dragging) return;
+      state.tx = ev.clientX - state.startX;
+      state.ty = ev.clientY - state.startY;
+      applyTransform();
+    });
+
+    function stopDrag() {
+      state.dragging = false;
+      viewport.classList.remove('dragging');
+    }
+
+    viewport.addEventListener('pointerup', stopDrag);
+    viewport.addEventListener('pointercancel', stopDrag);
+    viewport.addEventListener('dblclick', fitToViewport);
+
+    viewport.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      zoomAround(ev.clientX, ev.clientY, ev.deltaY < 0 ? 1.12 : 0.89);
+    }, { passive: false });
+
+    document.getElementById('zoom-in').addEventListener('click', () => {
+      zoomAround(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.2);
+    });
+    document.getElementById('zoom-out').addEventListener('click', () => {
+      zoomAround(viewport.clientWidth / 2, viewport.clientHeight / 2, 0.83);
+    });
+    document.getElementById('zoom-fit').addEventListener('click', fitToViewport);
+    document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+
+    document.getElementById('theme-toggle').addEventListener('click', (ev) => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      ev.currentTarget.textContent = state.theme === 'light' ? 'Dark' : 'Light';
+      renderActiveView();
+    });
+
+    document.getElementById('copy-mmd').addEventListener('click', async (ev) => {
+      const view = views[state.viewIndex];
+      const text = composeMermaid(view);
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = ev.currentTarget;
+        const prev = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+      } catch {
+        showError('Clipboard permission denied. Copy the diagram from view source.');
+      }
+    });
+
+    function buildExportSvgString() {
+      const svgEl = stage.querySelector('svg');
+      if (!svgEl) return '';
+      const clone = svgEl.cloneNode(true);
+      const isDark = state.theme === 'dark';
+      const bg = isDark ? '#0F172A' : '#FAF8F5';
+      const surface = isDark ? '#1E293B' : '#FFFFFF';
+      const border = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(28,25,23,0.12)';
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+      clone.setAttribute('width', String(state.natW));
+      clone.setAttribute('height', String(state.natH));
+      clone.style.backgroundColor = bg;
+      const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      styleEl.textContent = [
+        `.edgeLabel rect, .labelBkg { rx: 5px; ry: 5px; fill: ${surface} !important; stroke: ${border} !important; stroke-width: 0.75px !important; opacity: 1 !important; }`,
+        `.er.relationshipLabelBox, .relationshipLabelBox { fill: ${surface} !important; stroke: ${border} !important; stroke-width: 0.75px !important; opacity: 1 !important; }`,
+        `.cluster-label text { font-weight: 700 !important; }`,
+        isDark ? `.row-rect-odd path, .row-rect-odd rect, .attributeBoxOdd { fill: #1E293B !important; }` : '',
+        isDark ? `.row-rect-even path, .row-rect-even rect, .attributeBoxEven { fill: #0F172A !important; }` : '',
+        isDark ? `.divider path { stroke: #475569 !important; }` : ''
+      ].filter(Boolean).join('\n');
+      clone.insertBefore(styleEl, clone.firstChild);
+      return new XMLSerializer().serializeToString(clone);
+    }
+
+    function exportFilename(ext) {
+      const repoSlug = (data.repo || 'architecture').replace(/[^a-z0-9-_]+/gi, '-');
+      const viewSlug = (views[state.viewIndex]?.id || 'diagram').replace(/[^a-z0-9-_]+/gi, '-');
+      return `${repoSlug}-${viewSlug}.${ext}`;
+    }
+
+    document.getElementById('export-svg').addEventListener('click', () => {
+      const svgText = buildExportSvgString();
+      if (!svgText) return;
+      const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = exportFilename('svg');
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('export-png').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const prevLabel = btn.textContent;
+      const svgText = buildExportSvgString();
+      if (!svgText) return;
+      btn.textContent = 'Rendering...';
+      btn.disabled = true;
+      try {
+        const isDark = state.theme === 'dark';
+        const bg = isDark ? '#0F172A' : '#FAF8F5';
+        const textCol = isDark ? '#94A3B8' : '#57534E';
+        const titleCol = isDark ? '#F1F5F9' : '#1C1917';
+        const pad = 48;
+        const headerH = 54;
+        const footerH = 34;
+        const maxSide = 4096;
+        const totalNatW = state.natW + pad * 2;
+        const totalNatH = state.natH + pad * 2 + headerH + footerH;
+        const scale = Math.max(1, Math.min(2.5, maxSide / Math.max(totalNatW, totalNatH)));
+
+        const img = new Image();
+        const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('SVG rasterization failed'));
+          img.src = svgDataUrl;
+        });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(totalNatW * scale);
+        canvas.height = Math.round(totalNatH * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, totalNatW, totalNatH);
+
+        // Header bar text
+        const viewLabel = views[state.viewIndex]?.label || views[state.viewIndex]?.id || 'Diagram';
+        ctx.fillStyle = titleCol;
+        ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(`${data.repo || 'Architecture'}  |  ${viewLabel}`, pad, pad + 26);
+
+        ctx.fillStyle = textCol;
+        ctx.font = '400 13px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillText(`branch: ${data.branch || 'main'}`, pad, pad + 46);
+
+        // Diagram body
+        ctx.drawImage(img, pad, pad + headerH, state.natW, state.natH);
+
+        // Subtle footer credit
+        ctx.fillStyle = textCol;
+        ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(data.repo || '', totalNatW - pad, totalNatH - 18);
+
+        const pngBlob = await new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encode failed'))), 'image/png');
+        });
+        const url = URL.createObjectURL(pngBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = exportFilename('png');
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showError(`PNG export failed: ${err && err.message ? err.message : String(err)}`);
+      } finally {
+        btn.textContent = prevLabel;
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('export-pdf').addEventListener('click', () => {
+      const viewLabel = views[state.viewIndex]?.label || views[state.viewIndex]?.id || 'Diagram';
+      document.getElementById('print-title').textContent = `${data.repo || 'Architecture'} | ${viewLabel}`;
+      document.getElementById('print-meta').textContent = `branch: ${data.branch || 'main'}`;
+      window.print();
+    });
+
+    searchInput.addEventListener('input', highlightSelection);
+    searchInput.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) return;
+      const match = Object.keys(nodesMap).find((id) => {
+        const info = nodesMap[id];
+        return `${id} ${info.label || ''} ${info.layer || ''} ${info.summary || ''}`.toLowerCase().includes(q);
+      });
+      if (match) openDrawer(match);
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') closeDrawer();
+    });
+
+    renderTabs();
+    renderActiveView();
+  </script>
+</body>
+</html>
