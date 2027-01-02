@@ -41,7 +41,7 @@
   ];
 
   const DEFAULT_PREFS = {
-    theme: 'bioluminescent-aurora',
+    theme: 'off',
     opacity: 0.78,
     speed: 0.9,
     fps: 30,
@@ -49,29 +49,71 @@
     showBadge: true
   };
 
+  function sanitizePrefs(parsed) {
+    const src = parsed && typeof parsed === 'object' ? parsed : {};
+    return {
+      theme: THEMES.some((t) => t.id === src.theme) ? src.theme : DEFAULT_PREFS.theme,
+      opacity: typeof src.opacity === 'number' && Number.isFinite(src.opacity) ? Math.min(1.0, Math.max(0.35, src.opacity)) : DEFAULT_PREFS.opacity,
+      speed: typeof src.speed === 'number' && Number.isFinite(src.speed) ? Math.min(1.5, Math.max(0.2, src.speed)) : DEFAULT_PREFS.speed,
+      fps: [24, 30, 60].includes(src.fps) ? src.fps : DEFAULT_PREFS.fps,
+      animatedBorder: typeof src.animatedBorder === 'boolean' ? src.animatedBorder : DEFAULT_PREFS.animatedBorder,
+      showBadge: typeof src.showBadge === 'boolean' ? src.showBadge : DEFAULT_PREFS.showBadge
+    };
+  }
+
+  function prefsEqual(a, b) {
+    return (
+      a.theme === b.theme &&
+      a.opacity === b.opacity &&
+      a.speed === b.speed &&
+      a.fps === b.fps &&
+      a.animatedBorder === b.animatedBorder &&
+      a.showBadge === b.showBadge
+    );
+  }
+
   function loadPrefs() {
     try {
+      if (window.__agyLocalThemeInitialPrefs && typeof window.__agyLocalThemeInitialPrefs === 'object') {
+        return sanitizePrefs(window.__agyLocalThemeInitialPrefs);
+      }
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return { ...DEFAULT_PREFS };
-      const parsed = JSON.parse(raw);
-      return {
-        theme: THEMES.some((t) => t.id === parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme,
-        opacity: typeof parsed.opacity === 'number' ? Math.min(1.0, Math.max(0.35, parsed.opacity)) : DEFAULT_PREFS.opacity,
-        speed: typeof parsed.speed === 'number' ? Math.min(1.5, Math.max(0.2, parsed.speed)) : DEFAULT_PREFS.speed,
-        fps: [24, 30, 60].includes(parsed.fps) ? parsed.fps : DEFAULT_PREFS.fps,
-        animatedBorder: typeof parsed.animatedBorder === 'boolean' ? parsed.animatedBorder : DEFAULT_PREFS.animatedBorder,
-        showBadge: typeof parsed.showBadge === 'boolean' ? parsed.showBadge : DEFAULT_PREFS.showBadge
-      };
+      return sanitizePrefs(JSON.parse(raw));
     } catch {
       return { ...DEFAULT_PREFS };
     }
   }
 
-  let prefs = loadPrefs();
+  let savedPrefs = loadPrefs();
+  let prefs = { ...savedPrefs };
+  let saveFeedbackTimer = 0;
+  let saveFeedbackState = '';
+
   function savePrefs() {
+    const next = sanitizePrefs(prefs);
+    savedPrefs = { ...next };
+    prefs = { ...next };
+    const serialized = JSON.stringify(savedPrefs);
+    let persisted = false;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      window.localStorage.setItem(STORAGE_KEY, serialized);
+      persisted = true;
     } catch {}
+    try {
+      if (typeof window.__agyLocalThemeSavePrefs === 'function') {
+        window.__agyLocalThemeSavePrefs(serialized);
+        window.__agyLocalThemeInitialPrefs = { ...savedPrefs };
+        persisted = true;
+      }
+    } catch {}
+    saveFeedbackState = persisted ? 'saved' : 'error';
+    if (saveFeedbackTimer) window.clearTimeout(saveFeedbackTimer);
+    saveFeedbackTimer = window.setTimeout(() => {
+      saveFeedbackState = '';
+      renderPanel();
+    }, 1800);
+    renderPanel();
   }
 
   function hexToRgba(hex, alpha) {
@@ -664,8 +706,39 @@
     });
     const opVal = shadowRoot.querySelector('#val-opacity');
     const spVal = shadowRoot.querySelector('#val-speed');
+    const opRng = shadowRoot.querySelector('#rng-opacity');
+    const spRng = shadowRoot.querySelector('#rng-speed');
+    const borderBtn = shadowRoot.querySelector('#btn-border');
+    const fpsBtn = shadowRoot.querySelector('#btn-fps');
+    const saveBtn = shadowRoot.querySelector('#btn-save');
+    const saveStatus = shadowRoot.querySelector('#save-status');
+    const dirty = !prefsEqual(prefs, savedPrefs);
+
     if (opVal) opVal.textContent = `${Math.round(prefs.opacity * 100)}%`;
     if (spVal) spVal.textContent = `${prefs.speed.toFixed(1)}x`;
+    if (opRng) opRng.value = String(prefs.opacity);
+    if (spRng) spRng.value = String(prefs.speed);
+    if (borderBtn) borderBtn.textContent = prefs.animatedBorder ? 'On' : 'Off';
+    if (fpsBtn) fpsBtn.textContent = `${prefs.fps} FPS`;
+    if (saveStatus) {
+      if (saveFeedbackState === 'saved' && !dirty) {
+        saveStatus.textContent = 'Saved as default';
+        saveStatus.dataset.state = 'saved';
+      } else if (saveFeedbackState === 'error') {
+        saveStatus.textContent = 'Save failed';
+        saveStatus.dataset.state = 'error';
+      } else if (dirty) {
+        saveStatus.textContent = 'Preview (unsaved)';
+        saveStatus.dataset.state = 'dirty';
+      } else {
+        saveStatus.textContent = 'Default saved';
+        saveStatus.dataset.state = 'clean';
+      }
+    }
+    if (saveBtn) {
+      saveBtn.disabled = !dirty && saveFeedbackState !== 'error';
+      saveBtn.textContent = saveFeedbackState === 'saved' && !dirty ? 'Saved' : 'Save Theme';
+    }
   }
 
   function mountUi() {
@@ -749,6 +822,23 @@
           background: rgba(30, 41, 59, 0.7); color: #CBD5E1; border: 1px solid rgba(148, 163, 184, 0.25);
           border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;
         }
+        .save-row {
+          display: flex; justify-content: space-between; align-items: center; gap: 8px;
+          margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .save-status { font-size: 10px; color: #94A3B8; }
+        .save-status[data-state="dirty"] { color: #FBBF24; }
+        .save-status[data-state="saved"] { color: #34D399; }
+        .save-status[data-state="error"] { color: #F87171; }
+        .save-btn {
+          background: #38BDF8; color: #0F172A; border: none; font-weight: 600;
+          border-radius: 6px; padding: 5px 10px; font-size: 11px; cursor: pointer;
+        }
+        .save-btn:hover:not(:disabled) { background: #7DD3FC; }
+        .save-btn:disabled {
+          background: rgba(30, 41, 59, 0.7); color: #64748B; cursor: default;
+          border: 1px solid rgba(148, 163, 184, 0.18);
+        }
       </style>
       <div class="panel" hidden>
         <div class="head">
@@ -772,6 +862,10 @@
           <span>FPS Cap</span>
           <button class="fps-btn" id="btn-fps" type="button">${prefs.fps} FPS</button>
         </div>
+        <div class="save-row">
+          <span class="save-status" id="save-status" data-state="clean">Default saved</span>
+          <button class="save-btn" id="btn-save" type="button" disabled>Save Theme</button>
+        </div>
       </div>
       <button class="pill" type="button" title="Toggle Local Themes (Ctrl+Alt+T)">Themes</button>
     `;
@@ -783,30 +877,27 @@
     shadowRoot.querySelectorAll('[data-theme-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         prefs.theme = btn.dataset.themeId;
-        savePrefs();
         applyTheme();
       });
     });
     shadowRoot.querySelector('#rng-opacity').addEventListener('input', (e) => {
       prefs.opacity = Number(e.target.value);
-      savePrefs();
       applyTheme();
     });
     shadowRoot.querySelector('#rng-speed').addEventListener('input', (e) => {
       prefs.speed = Number(e.target.value);
-      savePrefs();
       renderPanel();
     });
-    shadowRoot.querySelector('#btn-border').addEventListener('click', (e) => {
+    shadowRoot.querySelector('#btn-border').addEventListener('click', () => {
       prefs.animatedBorder = !prefs.animatedBorder;
-      e.target.textContent = prefs.animatedBorder ? 'On' : 'Off';
-      savePrefs();
       applyTheme();
     });
-    shadowRoot.querySelector('#btn-fps').addEventListener('click', (e) => {
+    shadowRoot.querySelector('#btn-fps').addEventListener('click', () => {
       const order = [24, 30, 60];
       prefs.fps = order[(order.indexOf(prefs.fps) + 1) % order.length];
-      e.target.textContent = `${prefs.fps} FPS`;
+      renderPanel();
+    });
+    shadowRoot.querySelector('#btn-save').addEventListener('click', () => {
       savePrefs();
     });
 

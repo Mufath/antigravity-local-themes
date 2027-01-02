@@ -21,6 +21,13 @@ import {
   stripInjectedBlock,
   uninstallPlugin
 } from '../theme-manager.mjs';
+import {
+  DEFAULT_PREFS,
+  buildInjectedScript,
+  readSavedPrefs,
+  sanitizePrefs,
+  writeSavedPrefs
+} from '../sidecars/theme-injector/main.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAYLOAD = fs.readFileSync(path.join(__dirname, '..', 'theme-preload.js'), 'utf8');
@@ -66,6 +73,57 @@ test('theme-preload.js compiles cleanly as CommonJS', () => {
   assert.equal(compilesAsCommonJs(PAYLOAD), true);
   assert.ok(PAYLOAD.includes(BEGIN_MARKER));
   assert.ok(PAYLOAD.includes(END_MARKER));
+  assert.match(PAYLOAD, /theme:\s*'off'/);
+  assert.ok(PAYLOAD.includes('__agyLocalThemeInitialPrefs'));
+  assert.ok(PAYLOAD.includes('__agyLocalThemeSavePrefs'));
+  assert.ok(PAYLOAD.includes('Save Theme'));
+});
+
+test('sidecar prefs persistence defaults to off, sanitizes input, and builds bootstrap script', () => {
+  assert.equal(DEFAULT_PREFS.theme, 'off');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-prefs-test-'));
+  const prefsPath = path.join(tmpDir, 'prefs.json');
+  try {
+    assert.equal(readSavedPrefs(prefsPath), null);
+
+    const written = writeSavedPrefs(
+      {
+        theme: 'blackhole-eclipse',
+        opacity: 2.5,
+        speed: 0.01,
+        fps: 144,
+        animatedBorder: false,
+        showBadge: true,
+        extraField: 'ignored'
+      },
+      prefsPath
+    );
+
+    assert.deepEqual(written, {
+      theme: 'blackhole-eclipse',
+      opacity: 1.0,
+      speed: 0.2,
+      fps: 30,
+      animatedBorder: false,
+      showBadge: true
+    });
+    assert.deepEqual(readSavedPrefs(prefsPath), written);
+
+    const sanitizedInvalid = sanitizePrefs({ theme: 'unknown-theme' });
+    assert.equal(sanitizedInvalid.theme, 'off');
+
+    const withBootstrap = buildInjectedScript('console.log(1);', written);
+    assert.ok(withBootstrap.startsWith('window.__agyLocalThemeInitialPrefs = '));
+    assert.ok(withBootstrap.includes('"blackhole-eclipse"'));
+    assert.ok(withBootstrap.endsWith('console.log(1);'));
+
+    assert.equal(buildInjectedScript('console.log(1);', null), 'console.log(1);');
+
+    fs.writeFileSync(prefsPath, '{invalid-json', 'utf8');
+    assert.equal(readSavedPrefs(prefsPath), null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test('installTheme creates verified backup, patches preload.js only, and restoreTheme restores byte-for-byte', () => {

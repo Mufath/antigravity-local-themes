@@ -154,7 +154,8 @@ The renderer module (`theme-preload.js`) draws an animated canvas overlay using 
 Additional visual controls:
 - **Animated Wave Borders:** Replaces static sidebar/topbar dividers with three animated sine wave strands and four-point stars (`✦`).
 - **Dynamic Starfield:** Twinkling star particles and periodic meteors across the entire window, including sidebar and topbar.
-- **Isolated Settings Panel (Shadow DOM):** Trigger via the **Themes** button at the bottom-right corner or **`Ctrl + Alt + T`**. Supports **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, and **FPS Cap** (`24`, `30`, or `60` FPS). Animations automatically pause when the window is minimized or unfocused.
+- **Isolated Settings Panel (Shadow DOM):** Trigger via the **Themes** button at the bottom-right corner or **`Ctrl + Alt + T`**. Supports **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, **FPS Cap** (`24`, `30`, or `60` FPS), and **Save Theme** (manual preview mode: changes preview live immediately and only persist as your default after clicking **Save Theme**). Animations automatically pause when the window is minimized or unfocused.
+- **Default `Off (Stock)`:** Fresh installs start on **Off (Stock)** until you choose and save a theme.
 
 ---
 
@@ -236,7 +237,10 @@ node --test tests/theme-manager.test.mjs
 
 - **Sidecar Plugin Mode:** Official Antigravity updates do not remove `~/.gemini/config/plugins/`, so themes remain active automatically.
 - **`app.asar` Patch Mode:** Official updates replace `app.asar` with a fresh build; re-run `node theme-manager.mjs install` after updating.
-- User theme preferences are stored locally in the app's `localStorage` (`agy_local_theme_prefs_v1`).
+- User theme preferences are saved manually when clicking **Save Theme**:
+  - **Sidecar Plugin Mode:** Persisted atomically to `~/.gemini/antigravity-local-themes/prefs.json` through a local CDP binding (`Runtime.addBinding`), so your saved theme survives restarts even when Antigravity runs on a different `localhost` port.
+  - **`app.asar` Patch Mode:** Stored in the renderer's `localStorage` (`agy_local_theme_prefs_v1`).
+  - With no saved preferences, the theme defaults to **`Off (Stock)`**.
 
 ---
 

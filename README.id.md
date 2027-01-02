@@ -152,7 +152,8 @@ Fitur tambahan pada antarmuka:
 
 - **Garis batas gelombang meliuk:** Menggantikan garis tepi statis di antara bilah sisi dan bilah atas dengan tiga untaian gelombang sinus beranimasi serta bintang empat sisi (`✦`).
 - **Latar bintang bergerak:** Menampilkan partikel bintang berkelip dan lintasan meteor berkala di seluruh jendela, termasuk bilah sisi dan bilah atas.
-- **Panel pengatur terisolasi:** Dibungkus dalam *Shadow DOM* dan dapat dibuka melalui tombol **Themes** di pojok kanan bawah atau pintasan papan ketik `Ctrl + Alt + T`. Panel ini menyediakan pengaturan **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, dan **FPS Cap** (`24`, `30`, atau `60` FPS). Animasi berhenti otomatis saat jendela diminimalkan atau tidak aktif.
+- **Panel pengatur terisolasi:** Dibungkus dalam *Shadow DOM* dan dapat dibuka melalui tombol **Themes** di pojok kanan bawah atau pintasan papan ketik `Ctrl + Alt + T`. Panel ini menyediakan pengaturan **Animation Dimming**, **Animation Speed**, **Animated Wave Border**, **FPS Cap** (`24`, `30`, atau `60` FPS), serta tombol **Save Theme** (mode pratinjau manual: perubahan langsung terlihat dan baru menjadi default permanen setelah diklik **Save Theme**). Animasi berhenti otomatis saat jendela diminimalkan atau tidak aktif.
+- **Default `Off (Stock)`:** Pada pemasangan baru atau sebelum pengguna menyimpan preferensi, tema otomatis berada pada status **Off (Stock)** agar tampilan bawaan Antigravity tidak langsung berubah.
 
 ---
 
@@ -234,7 +235,10 @@ node --test tests/theme-manager.test.mjs
 
 - Pada **Mode Plugin Sidecar**, pembaruan resmi Google Antigravity tidak menghapus direktori `~/.gemini/config/plugins/` sehingga tema tetap aktif secara otomatis tanpa perlu pemasangan ulang.
 - Pada **Mode Patch `app.asar`**, pembaruan resmi menggantikan berkas `app.asar` dengan versi terbaru sehingga pengguna perlu menjalankan kembali `node theme-manager.mjs install` setelah pembaruan selesai.
-- Preferensi tema pengguna disimpan secara lokal di `localStorage` peramban internal (`agy_local_theme_prefs_v1`).
+- Preferensi tema pengguna disimpan secara manual ketika tombol **Save Theme** diklik:
+  - Pada **Mode Plugin Sidecar**, preferensi disimpan secara atomik ke `~/.gemini/antigravity-local-themes/prefs.json` melalui binding CDP lokal (`Runtime.addBinding`) sehingga tetap bertahan meskipun Antigravity dibuka ulang pada port `localhost` yang berbeda.
+  - Pada **Mode Patch `app.asar`**, preferensi disimpan di `localStorage` peramban internal (`agy_local_theme_prefs_v1`).
+  - Jika belum ada preferensi tersimpan, default tema adalah **`Off (Stock)`**.
 
 ---
 
